@@ -1,0 +1,6 @@
+traefik:
+  service:
+    type: LoadBalancer
+  ingressClass:
+    enabled: true
+    isDefaultClass: true

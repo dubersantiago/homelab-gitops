@@ -35,9 +35,13 @@ Todas las Applications tienen `syncPolicy.automated` con `prune: true` y `selfHe
 ├── bootstrap/
 │   └── root.yaml              # Application raíz (App of Apps). Se aplica una sola vez a mano.
 ├── apps/                      # Una Application de Argo CD por componente
+│   ├── longhorn.yaml
 │   ├── metallb.yaml
 │   └── traefik.yaml
 └── infrastructure/            # Charts Helm "wrapper" de cada componente
+    ├── longhorn/
+    │   ├── Chart.yaml         # Dependencia: chart oficial longhorn 1.12.2
+    │   └── values.yaml        # Valores para el chart oficial (bajo la clave longhorn:)
     ├── metallb/
     │   ├── Chart.yaml         # Dependencia: chart oficial metallb 0.16.1
     │   ├── values.yaml        # Valores para el chart oficial (bajo la clave metallb:)
@@ -63,12 +67,15 @@ Argo CD descarga las dependencias de Helm al renderizar, así que no hace falta 
 |------------|------------------|----------|
 | MetalLB    | `metallb-system` | Asigna IPs reales de la LAN a los Services `LoadBalancer`. Pool `homelab-pool`: `192.168.1.200-192.168.1.220`, anunciado en modo L2. |
 | Traefik    | `traefik`        | Ingress controller. Se expone como `LoadBalancer` (recibe una IP de MetalLB) y es la `IngressClass` por defecto. |
+| Longhorn   | `longhorn-system` | Almacenamiento en bloque distribuido. Crea la `StorageClass` `longhorn` (por defecto) con 3 réplicas y guarda los datos en `/var/mnt/longhorn` de cada nodo. La UI no se expone por Ingress. |
 
 Detalles a tener en cuenta:
 
 - **MetalLB** necesita el namespace con Pod Security `privileged` (sus speakers usan red del host). Por eso `apps/metallb.yaml` define `managedNamespaceMetadata` con esas etiquetas.
+- **Longhorn** también necesita el namespace `privileged` (sus pods acceden a discos y dispositivos del host), así que `apps/longhorn.yaml` define las mismas etiquetas.
+- **Longhorn** tiene `preUpgradeChecker.jobEnabled: false`: el propio chart indica desactivar el job de pre-upgrade al instalar con Argo CD u otras herramientas GitOps.
 - Los recursos `IPAddressPool` y `L2Advertisement` llevan `argocd.argoproj.io/sync-wave: "1"` para aplicarse **después** de que el chart oficial instale los CRDs de MetalLB.
-- Ambas apps usan `ServerSideApply=true` (evita problemas con CRDs grandes) y `CreateNamespace=true`.
+- Todas las apps usan `ServerSideApply=true` (evita problemas con CRDs grandes) y `CreateNamespace=true`.
 
 ## Puesta en marcha (bootstrap)
 
